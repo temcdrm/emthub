@@ -101,7 +101,7 @@ emtiop_rdf_map_plain.json       Bare identifiers, no header — what ``ic_to_rdf
 
 Each file holds one section, ``{"EMTIOP": {...}}``. Pass ``schema["EMTIOP"]``
 to the exporter for header-less data and the whole ``schema`` to the
-validator (``profiles=["EMTIOP"]``); ``emthub.cim_triplets.write_cimxml``
+validator (``rdf_map_scope=["EMTIOP"]``); ``emthub.cim_triplets.write_cimxml``
 picks the right one. The plain schema's section also holds
 ``AttributeDatatypes``, the attribute types once more, nested: triplets reads
 the types for ``datatypes=True`` one level below the map it is given, and

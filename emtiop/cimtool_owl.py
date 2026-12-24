@@ -12,7 +12,7 @@ the base model URIs the profile refers to (``grid18v15#``, ``emtiop01v01#``),
 never from the profile namespace itself.
 
 Vendored in emthub until it moves into ``triplets.rdfs_tools``.
-Works with triplets >= 0.2.0.
+Needs triplets >= 0.3.0.
 
 Usage::
 
@@ -38,8 +38,13 @@ XSD = "http://www.w3.org/2001/XMLSchema#"
 MD = "http://iec.ch/TC57/61970-552/ModelDescription/1#"
 RDF_NIL = f"{RDF}nil"
 
-# CIM datatype local name -> xsd type; the profile only names the datatype
-XSD_TYPES = {**cgmes_data_types_map, "RealEnergy": "xsd:float"}
+# CIM datatype local name -> xsd type; the profile only names the datatype.
+# triplets lists the primitives; the CIMDatatypes of the profile all hold a Float value
+FLOAT_DATATYPES = ("ActivePower", "ActivePowerPerCurrentFlow", "AngleDegrees", "AngleRadians", "ApparentPower",
+                   "Capacitance", "Conductance", "CurrentFlow", "Frequency", "Inductance", "Length", "PU", "PerCent",
+                   "Reactance", "ReactivePower", "RealEnergy", "Resistance", "RotationSpeed", "Seconds",
+                   "Susceptance", "Voltage", "VoltagePerReactivePower")
+XSD_TYPES = {**cgmes_data_types_map, **dict.fromkeys(FLOAT_DATATYPES, "xsd:float")}
 
 # IEC 61970-552 serialization flavours + "plain" (bare identifiers, no header —
 # what emthub's rdflib pipeline writes today)
@@ -78,14 +83,20 @@ def header_entries():
 
 
 def load(path):
-    """Parse an OWL profile losslessly (full URIs kept).
+    """Parse an OWL profile losslessly: base-model names as full URIs, the profile's own
+    names as ``#Name``.
 
-    triplets 0.2.0 only accepts .xml/.rdf names, so the file is handed over
-    under an .rdf alias.
+    triplets only accepts .xml/.rdf names, so the file is handed over under an .rdf alias.
+    It resolves ``#Name`` against the profile's ``xml:base``; that base is cut off again.
     """
     buffer = io.BytesIO(Path(path).read_bytes())
     buffer.name = f"{Path(path).stem}.rdf"
-    return parse([buffer], engine="python_lxml_pandas", shorten_resources=False)
+    data = parse([buffer], engine="python_lxml_pandas", local_resources=False)
+    xml_base = data.loc[data["KEY"] == "xml_base", "VALUE"].iloc[0]
+    for column in ("ID", "VALUE"):
+        own = data[column].str.startswith(f"{xml_base}#", na=False)
+        data.loc[own, column] = data.loc[own, column].str.removeprefix(xml_base)
+    return data
 
 
 def _namespace(uri):
