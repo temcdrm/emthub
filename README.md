@@ -1,4 +1,8 @@
-# EMTHub&reg;
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="emthub_logo_dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="emthub_logo.svg">
+  <img alt="EMTHub®" src="emthub_logo.svg" width="420">
+</picture>
 
 Software and data schemas for standards-based model building and 
 validation to perform electromagnetic transient (EMT) studies of electric 
