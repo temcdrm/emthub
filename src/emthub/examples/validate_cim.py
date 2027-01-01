@@ -25,9 +25,7 @@ import re
 from collections import defaultdict
 
 import pandas
-from triplets.validation import validate, validate_schema
-from triplets.validation.sarif import export_to_sarif
-from triplets.validation.shacl_report import violations_to_csv
+from triplets.validation import report, schema, shacl
 from emthub.cim_triplets import EMTIOP, REPO, load_rdf_map
 
 SHAPES = EMTIOP / "emtiop_shapes.ttl"
@@ -50,17 +48,17 @@ def check_mrid(data):
                              "SEVERITY": "Violation", "SOURCE_SHAPE": "validate_cim.check_mrid"})
 
 
-def validate_case(name, files, schema):
+def validate_case(name, files, rdf_map):
     data = pandas.read_RDF(files)
     data["INSTANCE_ID"] = name   # one model, even when split over network + state variable files
-    schema_violations = validate_schema(data, schema, profiles=["EMTIOP"])
-    shacl_violations = validate(data, str(SHAPES), rdf_map=schema)
+    schema_violations = schema.validate(data, rdf_map, rdf_map_scope=["EMTIOP"])
+    shacl_violations = shacl.validate(data, str(SHAPES), rdf_map=rdf_map, rdf_map_scope=["EMTIOP"])
     violations = pandas.concat([schema_violations, shacl_violations, check_mrid(data)], ignore_index=True)
     print(f"{name}: {len(files)} file(s), {(data['KEY'] == 'Type').sum()} objects, {len(violations)} violation(s)")
     if len(violations):
         print(violations.groupby(["VIOLATION_TYPE", "KEY"], dropna=False).size().to_string(), "\n")
-        violations_to_csv(violations, f"{name}_violations.csv")
-        export_to_sarif(violations, data=data, rdf_map=schema, path=f"{name}.sarif")
+        report.to_csv(violations, f"{name}_violations.csv")
+        report.to_sarif(violations, data=data, rdf_map=rdf_map, path=f"{name}.sarif")
     return violations
 
 
@@ -68,8 +66,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("files", nargs="*", default=glob.glob(str(REPO / "instances" / "*.xml")))
     args = parser.parse_args()
-    schema = load_rdf_map("552_ED2")
-    findings = [validate_case(name, files, schema) for name, files in group_by_case(args.files).items()]
+    rdf_map = load_rdf_map("552_ED2")
+    findings = [validate_case(name, files, rdf_map) for name, files in group_by_case(args.files).items()]
     errors = sum((frame["SEVERITY"] == "Violation").sum() for frame in findings)
     raise SystemExit(1 if errors else 0)   # warnings (e.g. lexical form) do not fail the run
 
